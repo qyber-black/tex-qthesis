@@ -23,6 +23,9 @@
 *.fls
 *.fdb_latexmk
 *.synctex.gz
+*.xdv
 /main.pdf
 /progress*.pdf
 /fonts/
+/local/
+/build/

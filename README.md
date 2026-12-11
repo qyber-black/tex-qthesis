@@ -43,21 +43,31 @@ For progress reports and similar shorter documents:
 
   will build all configured report PDFs in one go.
 
-Keep all your reports in this same repository so that they are versioned together with the thesis (and can be reviewed via normal git workflows instead of separate Overleaf projects.
+Keep all your reports in this same repository so that they are versioned together with the thesis (and can be reviewed via normal git workflows instead of separate Overleaf projects).
 
 ## Build
 
 The Makefile uses **latexmk** to run the LaTeX engine, bibliography, and cross-references as needed.
 
 - **Build the thesis:** `make` or `make all` (produces `main.pdf`).
-- **Remove build artifacts:** `make clean`. Use `make distclean` to also remove `main.pdf`.
+- **Remove build artifacts:** `make clean`. Use `make distclean` to also remove `main.pdf`, the report PDFs and `fonts/`.
 - **Word count:** `make wordcount` for per-file and total word count (caption words shown separately).
 
 **Choose the LaTeX engine** with the `ENGINE` variable (default: `lua` = lualatex):
 
-- `make` or `make ENGINE=lua` — LuaLaTeX
-- `make ENGINE=pdf` — pdfLaTeX
-- `make ENGINE=xe` — XeLaTeX
+- `make` or `make ENGINE=lua` -- LuaLaTeX
+- `make ENGINE=pdf` -- pdfLaTeX
+- `make ENGINE=xe` -- XeLaTeX
+
+## Cardiff University requirements
+
+The defaults follow Cardiff University's Policy on the Submission and
+Presentation of Research Degree Theses (version 8.0, 08.05.2025): sans
+serif text at 12pt, left-aligned, 1.5 line spacing (6.1, 6.2);
+footnotes, captions and references at 11pt (6.3); roman numbers for the
+preliminary pages, then arabic from 1, and a page number on every page
+except the title page (6.4). The policy sets no margins; the thesis may be
+printed double-sided and bound (2.9, 13.7), so the sides keep 3cm.
 
 ## Requirements
 
@@ -65,14 +75,29 @@ You need **latexmk**, **lualatex** (or pdflatex/xelatex if you switch engine), *
 
 ## Fonts and obfuscation
 
-- Class option **`obfuscate`** enables font obfuscation for any font (sans, serif, or hacker). Requires **LuaLaTeX**; with XeLaTeX or pdfLaTeX a warning is emitted and normal fonts are used.
+- Every style and engine uses one set of families: Source Serif 4, Source Sans 3 and Inconsolata zi4 for roman, sans and typewriter; the style (**sans**, **serif**, **hacker**) chooses the body font. Mathematics takes its digits, operator names and alphabets from them (newtxmath letters under serif, newtxsf sans letters otherwise). Figures are proportional in text and tabular in tables, contents lists and formulas. Under LuaLaTeX and XeLaTeX the text uses the OpenType versions through `fontspec`, so a document looks the same whichever engine builds it.
+- Layout: A4, 3cm side margins, 2cm at top and bottom; the running head and page number sit in the top margin. Captions read "**Figure 1.1.** Text"; references use `plainnat` with either citation style, DOIs linked to doi.org.
+- XeLaTeX: keep `qtex-text.tec` (compiled from `qtex-text.map`) next to the class. With it, TeX ligatures (`--`, ``` `` ```, ...) work and an ASCII `"` stays a straight quotation mark, as under pdfLaTeX and LuaLaTeX; without it, `"` becomes a closing quote.
+- Language: the class loads none. The templates load `\usepackage[british]{babel}` (with `latin` for the lipsum placeholder text in `main.tex`); change or remove it there.
+- Class option **`obfuscate`** (qthesis and qreport) enables font obfuscation for any font (sans, serif, or hacker). Requires **LuaLaTeX**; with XeLaTeX or pdfLaTeX a warning is emitted and normal fonts are used.
 - Generate obfuscated fonts with the build script. Default **`make hacker-font`** produces `fonts/hacker-obfuscated.otf` and `fonts/obfuscate-perm.lua` (use optional **`SEED=n`** for a reproducible permutation).
-- To use obfuscation with **sans** or **serif**, run the script with the same **`--seed`** (e.g. same `SEED=` when using make), **`--font`** path to the base font (e.g. Source Sans Pro or Source Serif Pro), and **`--output-font sans-obfuscated.otf`** or **`serif-obfuscated.otf`**. Example: `python3 scripts/build-hacker-font.py --output-dir fonts --seed 42 --font /path/to/SourceSansPro-Regular.otf --output-font sans-obfuscated.otf`.
+- To use obfuscation with **sans** or **serif**, run the script with the same **`--seed`** (e.g. same `SEED=` when using make), **`--font`** path to the base font (e.g. Source Sans 3 or Source Serif 4), and **`--output-font sans-obfuscated.otf`** or **`serif-obfuscated.otf`**. Example: `python3 scripts/build-hacker-font.py --output-dir fonts --seed 42 --font /path/to/SourceSans3-Regular.otf --output-font sans-obfuscated.otf`.
 - For full obfuscation (including **\textbf**, **\textit**, and **\textsc** used in the class), generate all variants per family with the **same seed**: Regular, Bold, Italic, BoldItalic (e.g. `sans-obfuscated.otf`, `sans-obfuscated-Bold.otf`, `sans-obfuscated-Italic.otf`, `sans-obfuscated-BoldItalic.otf`). Optionally SmallCaps (used in newthought, headers, chapter titles) or Slanted if your font provides them. Expected files: `fonts/<base>.otf`, `fonts/<base>-Bold.otf`, `fonts/<base>-Italic.otf`, `fonts/<base>-BoldItalic.otf`, and `fonts/obfuscate-perm.lua` (shared).
+- The obfuscated fonts cover Latin-1, Latin Extended-A and -B, combining accents, general punctuation (dashes, curly quotes, daggers, ellipsis), currency and letterlike symbols and the f-ligatures; any other character is missing from them. Fonts built by an older `build-hacker-font.py` cover Latin-1 only and still work; rebuild them for the rest.
 
 ## Quality checks
 
-Run `make check` to run REUSE lint (license and copyright compliance; see [REUSE](https://reuse.software)). This project is REUSE-compliant (SPDX headers in source files, `LICENSES/LPPL-1.3c.txt`, `REUSE.toml` for `bibliography.bib` which cannot hold SPDX headers). If the `reuse` tool is not installed, the target reports that. You can extend the Makefile `check` target with thesis-specific checks (e.g. validating numbers against data sources, or scripts that regenerate tables from data and ensure the document is in sync).
+Run `make check` to run REUSE lint (license and copyright compliance; see [REUSE](https://reuse.software)). This project is REUSE-compliant (SPDX headers in source files, `LICENSES/LPPL-1.3c.txt`, `REUSE.toml` for `bibliography.bib` and the compiled `qtex-text.tec`, which cannot hold SPDX headers). If the `reuse` tool is not installed, the target reports that. You can extend the Makefile `check` target with thesis-specific checks (e.g. validating numbers against data sources, or scripts that regenerate tables from data and ensure the document is in sync).
+
+`make test` (`scripts/test.py`) builds the templates with pdfLaTeX, LuaLaTeX
+and XeLaTeX, again with a serif, two-sided, justified layout, and with LuaLaTeX
+obfuscated. It fails on any error, warning, overfull or underfull box, fallback
+font, repeated page label or differing page count between the engines, on a
+page other than the title page without its number (Cardiff policy 6.4; not
+checked when obfuscated, as the digits do not extract), and on readable
+obfuscated text. `make test-quick` skips the variants; `make test-options`
+adds a pdfLaTeX build of each template for each class option on its own. The build is in
+`build/test`, which is ignored.
 
 ## Working with git (recommended over Overleaf)
 
@@ -89,7 +114,7 @@ If you migrate existing Overleaf content, copy your `.tex` and `.bib` files into
 
 ## Where to put the class
 
-The template expects `qthesis.cls` in the same directory as `main.tex`. To use the class in other projects, either copy `qthesis.cls` into that project or install it in your TEXMF tree.
+The template expects `qthesis.cls` (and `qreport.cls` for the reports) in the same directory as `main.tex`, with `qthesis-licenses.tex` (the licence texts `\license` prints in full) and, for XeLaTeX, `qtex-text.tec`. To use the class in other projects, copy these files into that project or install them in your TEXMF tree.
 
 ## Contributing
 
