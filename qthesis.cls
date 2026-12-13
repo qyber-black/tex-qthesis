@@ -941,40 +941,105 @@
 % Full-width content (when option fullwidth is set): fullwidth env and
 % fullwidthfigure/fullwidthtable floats (extend into margin via adjustwidth).
 % ------------------------------------------------------------------------------
+% The overhang each side. Settable by the document through
+% \setfullwidthoverhang; the page has 3cm side margins, so the default
+% 2cm leaves 1cm to the paper edge. The overhang in force is clamped where
+% it is used: full-width content keeps at least \qthesis@fullwidth@edge to the
+% paper edge on every side margin (both pages of a two-sided layout), and a
+% larger request is reduced, with one warning.
 \newlength{\qthesis@fullwidth@overhang}
 \setlength{\qthesis@fullwidth@overhang}{2cm}
+\newcommand{\setfullwidthoverhang}[1]{%
+  \setlength{\qthesis@fullwidth@overhang}{#1}%
+}
+\newlength{\qthesis@fullwidth@edge}
+\setlength{\qthesis@fullwidth@edge}{3mm}
+\newlength{\qthesis@fullwidth@use}
+\newlength{\qthesis@fullwidth@room}
+\newif\ifqthesis@fullwidth@warned
+\newcommand{\qthesis@fullwidth@limit}[1]{%
+  \setlength{\qthesis@fullwidth@room}{\dimexpr #1-\qthesis@fullwidth@edge\relax}%
+  \ifdim\qthesis@fullwidth@room<\z@ \setlength{\qthesis@fullwidth@room}{\z@}\fi
+  \ifdim\qthesis@fullwidth@room<\qthesis@fullwidth@use
+    \ifqthesis@fullwidth@warned\else
+      \ClassWarningNoLine{qthesis}{Full-width overhang \the\qthesis@fullwidth@overhang\space
+        reduced to \the\qthesis@fullwidth@room, to keep \the\qthesis@fullwidth@edge\space
+        to the paper edge}%
+      \global\qthesis@fullwidth@warnedtrue
+    \fi
+    \setlength{\qthesis@fullwidth@use}{\qthesis@fullwidth@room}%
+  \fi
+}
+\newcommand{\qthesis@fullwidth@clamp}{%
+  \setlength{\qthesis@fullwidth@use}{\qthesis@fullwidth@overhang}%
+  \qthesis@fullwidth@limit{\dimexpr 1in+\hoffset+\oddsidemargin\relax}%
+  \qthesis@fullwidth@limit{\dimexpr\paperwidth-1in-\hoffset-\oddsidemargin-\textwidth\relax}%
+  \if@twoside
+    \qthesis@fullwidth@limit{\dimexpr 1in+\hoffset+\evensidemargin\relax}%
+    \qthesis@fullwidth@limit{\dimexpr\paperwidth-1in-\hoffset-\evensidemargin-\textwidth\relax}%
+  \fi
+}
 \ifqthesis@fullwidth
+  \RequirePackage{varwidth}
+  % A full-width float's caption takes the width of its content, not of the
+  % widened float: the body is first set at its natural width with captions,
+  % labels, notes and counter steps switched off, and the caption width is
+  % that width, but never less than \textwidth, as in an ordinary float. The
+  % body is read as an argument, so it cannot contain verbatim material.
+  \newsavebox{\qthesis@fullwidth@box}
+  \newlength{\qthesis@fullwidth@capwidth}
+  \newcommand{\qthesis@fullwidth@nocaption}[2][]{}
+  \newcommand{\qthesis@fullwidth@measure}[1]{%
+    \begingroup
+      \renewcommand{\caption}{\@ifstar\qthesis@fullwidth@nocaption\qthesis@fullwidth@nocaption}%
+      \let\label\@gobble
+      \renewcommand{\footnote}[2][]{}%
+      \renewcommand{\footnotemark}[1][]{}%
+      \let\index\@gobble
+      \let\stepcounter\@gobble
+      \let\refstepcounter\@gobble
+      \let\addcontentsline\@gobblethree
+      \sbox{\qthesis@fullwidth@box}{\begin{varwidth}{\linewidth}#1\end{varwidth}}%
+      \global\qthesis@fullwidth@capwidth=\wd\qthesis@fullwidth@box
+    \endgroup
+    \ifdim\qthesis@fullwidth@capwidth<\textwidth
+      \setlength{\qthesis@fullwidth@capwidth}{\textwidth}%
+    \fi
+  }
   \newenvironment{fullwidth}{%
-    \begin{adjustwidth}{-\qthesis@fullwidth@overhang}{-\qthesis@fullwidth@overhang}%
+    \qthesis@fullwidth@clamp
+    \begin{adjustwidth}{-\qthesis@fullwidth@use}{-\qthesis@fullwidth@use}%
   }{%
     \end{adjustwidth}%
   }
-  \newenvironment{fullwidthfigure}[1][htbp]{%
+  \NewDocumentEnvironment{fullwidthfigure}{O{htbp} +b}{%
     \begin{figure}[#1]%
-    \begin{adjustwidth}{-\qthesis@fullwidth@overhang}{-\qthesis@fullwidth@overhang}%
+    \qthesis@fullwidth@clamp
+    \begin{adjustwidth}{-\qthesis@fullwidth@use}{-\qthesis@fullwidth@use}%
     \centering
-  }{%
+    \qthesis@fullwidth@measure{#2}%
+    \captionsetup{width=\qthesis@fullwidth@capwidth}%
+    #2%
     \end{adjustwidth}%
     \end{figure}%
-  }
-  \newenvironment{fullwidthtable}[1][htbp]{%
+  }{}
+  \NewDocumentEnvironment{fullwidthtable}{O{htbp} +b}{%
     \begin{table}[#1]%
-    \begin{adjustwidth}{-\qthesis@fullwidth@overhang}{-\qthesis@fullwidth@overhang}%
+    \qthesis@fullwidth@clamp
+    \begin{adjustwidth}{-\qthesis@fullwidth@use}{-\qthesis@fullwidth@use}%
     \centering
-  }{%
+    \qthesis@fullwidth@measure{#2}%
+    \captionsetup{width=\qthesis@fullwidth@capwidth}%
+    #2%
     \end{adjustwidth}%
     \end{table}%
-  }
+  }{}
 \else
-  % Without the option -- or when changepage is unavailable, which disables
-  % it above -- these must still exist, or a document that uses them stops
-  % with "Environment fullwidthfigure undefined" rather than simply losing
-  % the overhang. Degrade to ordinary floats.
-  \newenvironment{fullwidth}{%
-    \begingroup
-  }{%
-    \endgroup
-  }
+  % Without the option -- or when changepage is unavailable, which
+  % disables it above -- these must still exist, or a document that uses
+  % them stops with "Environment fullwidthtable undefined" rather than
+  % simply losing the overhang. Degrade to ordinary floats.
+  \newenvironment{fullwidth}{\begingroup}{\endgroup}
   \newenvironment{fullwidthfigure}[1][htbp]{%
     \begin{figure}[#1]%
     \centering
